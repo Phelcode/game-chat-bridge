@@ -51,12 +51,14 @@ namespace ChatBridge
         private readonly ConcurrentQueue<ChatMsg> incoming = new();
         private readonly SemaphoreSlim sendLock = new(1, 1);
         private int cidCounter;
+        private string name = "player";
 
         public bool Connected => ws != null && ws.State == WebSocketState.Open;
 
         public async Task ConnectAsync(string url, string room, string name, string password, string source)
         {
             await DisconnectAsync();
+            this.name = name;
             cts = new CancellationTokenSource();
             ws = new ClientWebSocket();
             await ws.ConnectAsync(new Uri(url), cts.Token);
@@ -236,7 +238,7 @@ namespace ChatBridge
                     lastChatRect = chatRect;
                     winX!.Value = chatRect.x; winY!.Value = chatRect.y;
                     winW!.Value = chatRect.width; winH!.Value = chatRect.height;
-                    cat!.Save();
+                    MelonPreferences.Save();
                 }
             }
             GUI.backgroundColor = oldBg;
@@ -295,7 +297,7 @@ namespace ChatBridge
             blockInput!.Value = GUILayout.Toggle(blockInput.Value, "Block game input while chat open");
             if (GUILayout.Button("Save & Reconnect"))
             {
-                cat!.Save();
+                MelonPreferences.Save();
                 Connect();
             }
             GUILayout.EndVertical();

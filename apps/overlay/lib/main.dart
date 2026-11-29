@@ -16,10 +16,10 @@ Future<void> main() async {
     window.isAlwaysOnTop = true;
     window.backgroundColor = Colors.transparent.toNative();
     window.isVisibleInTaskbar = false;
-    window.setMinimumSize(const Size(280, 160).toNative());
+    window.minimumSize = const Size(280, 160).toNative();
     window.setSize(Size(cfg.w, cfg.h).toNative(), false);
     window.position = Offset(cfg.x, cfg.y).toNative();
-    window.setIgnoreMouseEvents(cfg.locked, forward: true);
+    window.setIgnoreMouseEvents(cfg.locked, true);
   }
   runApp(OverlayApp(cfg: cfg));
 }
@@ -46,7 +46,7 @@ HotKey parseHotkey(String spec) {
         mods.add(HotKeyModifier.meta);
         break;
       default:
-        key = PhysicalKeyboardKey.findKeyByKeyLabel(p) ?? key;
+        key = parseKey(p);
     }
   }
   return HotKey(
@@ -54,6 +54,30 @@ HotKey parseHotkey(String spec) {
     modifiers: mods,
     scope: HotKeyScope.system,
   );
+}
+
+PhysicalKeyboardKey parseKey(String p) {
+  if (p.length == 1) {
+    final c = p.codeUnitAt(0);
+    if (c >= 0x61 && c <= 0x7A) return PhysicalKeyboardKey(0x04 + (c - 0x61));
+    if (c >= 0x31 && c <= 0x39) return PhysicalKeyboardKey(0x1E + (c - 0x31));
+    if (c == 0x30) return PhysicalKeyboardKey(0x27);
+  }
+  switch (p) {
+    case 'f1': return PhysicalKeyboardKey.f1;
+    case 'f2': return PhysicalKeyboardKey.f2;
+    case 'f3': return PhysicalKeyboardKey.f3;
+    case 'f4': return PhysicalKeyboardKey.f4;
+    case 'f5': return PhysicalKeyboardKey.f5;
+    case 'f6': return PhysicalKeyboardKey.f6;
+    case 'f7': return PhysicalKeyboardKey.f7;
+    case 'f8': return PhysicalKeyboardKey.f8;
+    case 'f9': return PhysicalKeyboardKey.f9;
+    case 'f10': return PhysicalKeyboardKey.f10;
+    case 'f11': return PhysicalKeyboardKey.f11;
+    case 'f12': return PhysicalKeyboardKey.f12;
+  }
+  return PhysicalKeyboardKey.keyC;
 }
 
 class OverlayApp extends StatefulWidget {
@@ -110,7 +134,7 @@ class _OverlayAppState extends State<OverlayApp> {
       interactive = !interactive;
       widget.cfg.locked = !interactive;
     });
-    _window?.setIgnoreMouseEvents(!interactive, forward: true);
+    _window?.setIgnoreMouseEvents(!interactive, true);
     if (interactive) {
       _window?.focus();
       inputFocus.requestFocus();
