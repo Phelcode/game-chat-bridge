@@ -1,0 +1,21 @@
+name: chatbridge_overlay
+description: Transparent always-on-top chat overlay that bridges to a chatbridge relay
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  window_manager: ^0.7.1
+  hotkey_manager: ^0.4.1
+  web_socket_channel: ^3.0.3
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

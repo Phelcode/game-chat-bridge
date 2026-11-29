@@ -1,0 +1,9 @@
+{
+  "discordToken": "YOUR_BOT_TOKEN",
+  "channelId": "DISCORD_CHANNEL_ID_TO_BRIDGE",
+  "relay": "wss://your-relay.example.com/ws",
+  "room": "lobby",
+  "password": "shared room password",
+  "name": "discord",
+  "source": "discord"
+}

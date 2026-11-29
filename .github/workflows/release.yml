@@ -1,0 +1,237 @@
+name: release
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  go:
+    name: relay+agent+cli (${{ matrix.os }}-${{ matrix.arch }})
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows, arch: amd64, exe: .exe }
+          - { os: windows, arch: arm64, exe: .exe }
+          - { os: linux, arch: amd64, exe: "" }
+          - { os: linux, arch: arm64, exe: "" }
+          - { os: darwin, arch: amd64, exe: "" }
+          - { os: darwin, arch: arm64, exe: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+      - run: go test ./...
+      - name: build
+        shell: bash
+        run: |
+          mkdir -p payload dist
+          for cmd in relay agent chatcli; do
+            GOOS=${{ matrix.os }} GOARCH=${{ matrix.arch }} \
+              go build -trimpath -ldflags="-s -w" -o "payload/${cmd}-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.exe }}" "./cmd/${cmd}"
+          done
+          cd payload
+          zip -q "../dist/chatbridge-go-${{ matrix.os }}-${{ matrix.arch }}.zip" *-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.exe }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-go-${{ matrix.os }}-${{ matrix.arch }}
+          path: payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rel-go-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist
+
+  bot:
+    name: discord bot
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd clients/discord-bot && npm ci --no-audit --no-fund && npm run build
+      - name: package
+        shell: bash
+        run: |
+          mkdir -p payload dist/chatbridge-bot
+          cp -r clients/discord-bot/dist clients/discord-bot/package.json clients/discord-bot/package-lock.json \
+            clients/discord-bot/config.example.json clients/discord-bot/run.sh clients/discord-bot/run.bat \
+            clients/discord-bot/README.md dist/chatbridge-bot/
+          cd dist && zip -qr chatbridge-bot.zip chatbridge-bot
+          cp chatbridge-bot.zip ../payload/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-bot
+          path: payload/chatbridge-bot.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rel-bot
+          path: dist/chatbridge-bot.zip
+
+  unity-mod:
+    name: unity mod (MelonLoader/IL2CPP)
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: bash scripts/fetch-melonloader.sh
+      - run: dotnet build mods/melon/ChatBridge/ChatBridge.csproj -c Release
+      - name: package
+        shell: bash
+        run: |
+          mkdir -p payload dist
+          cp mods/melon/ChatBridge/bin/Release/ChatBridge.dll payload/
+          mkdir -p dist/chatbridge-unity-mod
+          cp mods/melon/ChatBridge/bin/Release/ChatBridge.dll mods/melon/ChatBridge/README.md dist/chatbridge-unity-mod/
+          cd dist && zip -qr chatbridge-unity-mod.zip chatbridge-unity-mod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-unity-mod
+          path: payload/ChatBridge.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rel-unity-mod
+          path: dist/chatbridge-unity-mod.zip
+
+  ue-mod:
+    name: ue4ss mod (Lua)
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: package
+        shell: bash
+        run: |
+          mkdir -p payload dist
+          cd mods/ue4ss && zip -qr ../../payload/chatbridge-ue4ss-mod.zip ChatBridge
+          cp payload/chatbridge-ue4ss-mod.zip ../../dist/ 2>/dev/null || cp ../../payload/chatbridge-ue4ss-mod.zip ../../dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-ue-mod
+          path: payload/chatbridge-ue4ss-mod.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rel-ue-mod
+          path: dist/chatbridge-ue4ss-mod.zip
+
+  overlay:
+    name: overlay (${{ matrix.target }})
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: windows, platforms: windows }
+          - { os: ubuntu-24.04, target: linux, platforms: linux }
+          - { os: macos-latest, target: macos, platforms: macos }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: linux build deps
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: generate platform projects
+        shell: bash
+        run: cd apps/overlay && flutter create --platforms=${{ matrix.platforms }} --project-name chatbridge_overlay .
+      - name: enable linux transparency
+        if: matrix.target == 'linux'
+        shell: bash
+        run: bash scripts/patch_linux_transparency.sh
+      - name: build
+        shell: bash
+        run: cd apps/overlay && flutter pub get && flutter build ${{ matrix.target }} --release
+      - name: package
+        shell: bash
+        run: |
+          set -e
+          mkdir -p payload dist
+          case "${{ matrix.target }}" in
+            windows)
+              cd apps/overlay/build/windows/x64/runner/Release
+              tar --force-local -a -cf "$GITHUB_WORKSPACE/payload/chatbridge-overlay-windows.zip" .
+              cp "$GITHUB_WORKSPACE/payload/chatbridge-overlay-windows.zip" "$GITHUB_WORKSPACE/dist/"
+              ;;
+            linux)
+              cd apps/overlay/build/linux/x64/release/bundle
+              zip -qr "$GITHUB_WORKSPACE/payload/chatbridge-overlay-linux.zip" .
+              cp "$GITHUB_WORKSPACE/payload/chatbridge-overlay-linux.zip" "$GITHUB_WORKSPACE/dist/"
+              ;;
+            macos)
+              cd apps/overlay/build/macos/Build/Products/Release
+              zip -qr "$GITHUB_WORKSPACE/payload/chatbridge-overlay-macos.zip" chatbridge_overlay.app
+              cp "$GITHUB_WORKSPACE/payload/chatbridge-overlay-macos.zip" "$GITHUB_WORKSPACE/dist/"
+              ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-overlay-${{ matrix.target }}
+          path: payload/chatbridge-overlay-${{ matrix.target }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rel-overlay-${{ matrix.target }}
+          path: dist/chatbridge-overlay-${{ matrix.target }}.zip
+
+  commit-bin:
+    name: commit build artifacts to bin/
+    needs: [go, bot, unity-mod, ue-mod, overlay]
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: payload
+          merge-multiple: true
+      - name: copy into bin/ and push
+        shell: bash
+        run: |
+          set -e
+          mkdir -p bin
+          cp -f payload/* bin/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bin
+          if git diff --cached --quiet; then
+            echo "bin/ already up to date"
+          else
+            git commit -m "chore: update bin/ build artifacts [skip ci]"
+            git push
+          fi
+
+  release:
+    name: publish nightly release (main only)
+    needs: [go, bot, unity-mod, ue-mod, overlay]
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rel-*
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: Nightly build
+          prerelease: true
+          files: dist/*.zip
