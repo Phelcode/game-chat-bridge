@@ -165,7 +165,7 @@ jobs:
           case "${{ matrix.target }}" in
             windows)
               cd apps/overlay/build/windows/x64/runner/Release
-              zip -qr "$GITHUB_WORKSPACE/payload/chatbridge-overlay-windows.zip" .
+              tar -a -cf "$GITHUB_WORKSPACE/payload/chatbridge-overlay-windows.zip" .
               cp "$GITHUB_WORKSPACE/payload/chatbridge-overlay-windows.zip" "$GITHUB_WORKSPACE/dist/"
               ;;
             linux)
