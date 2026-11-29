@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>ChatBridge</AssemblyName>
+    <RootNamespace>ChatBridge</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="MelonLoader" HintPath="libs/MelonLoader.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="libs/0Harmony.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Common" HintPath="libs/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Runtime" HintPath="libs/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="Il2CppInterop.HarmonySupport" HintPath="libs/Il2CppInterop.HarmonySupport.dll" Private="false" />
+  </ItemGroup>
+
+</Project>
