@@ -137,7 +137,7 @@ jobs:
         include:
           - { os: windows-latest, target: windows, platforms: windows }
           - { os: ubuntu-24.04, target: linux, platforms: linux }
-          - { os: macos-14, target: macos, platforms: macos }
+          - { os: macos-latest, target: macos, platforms: macos }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -165,7 +165,7 @@ jobs:
           case "${{ matrix.target }}" in
             windows)
               cd apps/overlay/build/windows/x64/runner/Release
-              powershell -NoProfile -Command "Compress-Archive -Path * -DestinationPath \"$env:GITHUB_WORKSPACE\\payload\\chatbridge-overlay-windows.zip\" -Force"
+              zip -qr "$GITHUB_WORKSPACE/payload/chatbridge-overlay-windows.zip" .
               cp "$GITHUB_WORKSPACE/payload/chatbridge-overlay-windows.zip" "$GITHUB_WORKSPACE/dist/"
               ;;
             linux)
