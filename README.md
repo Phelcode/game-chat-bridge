@@ -49,7 +49,7 @@ Protocol: see [PROTOCOL.md](PROTOCOL.md).
 
 ## Downloads
 
-Every push to `main` builds and publishes a **nightly release** (tag `nightly`) with:
+Every push to **any branch** rebuilds everything and commits the artifacts into [`bin/`](bin/) on that branch (executables, `ChatBridge.dll`, overlay zips). On `main` they are additionally published as a **nightly release** (tag `nightly`) with:
 
 - `chatbridge-go-<os>-<arch>.zip` — relay + agent binaries (windows/linux/macos, amd64/arm64)
 - `chatbridge-bot.zip` — Discord bot (needs Node.js 22+)
